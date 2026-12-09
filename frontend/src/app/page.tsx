@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   ShieldCheck,
   Globe,
@@ -9,12 +10,26 @@ import {
   LockKeyhole,
   ChevronDown,
   Activity,
-  Crown
+  Crown,
+  LogOut
 } from "lucide-react";
+import { apiRequest } from "@/lib/api";
+
+type User = {
+  id: number;
+  email: string;
+  full_name: string | null;
+  plan: string;
+};
 
 export default function Home() {
+  const router = useRouter();
+
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
   const [server, setServer] = useState("Singapore");
   const [showServers, setShowServers] = useState(false);
+  const [error, setError] = useState("");
 
   const servers = [
     "Singapore",
@@ -23,6 +38,46 @@ export default function Home() {
     "United States",
     "United Kingdom"
   ];
+
+  useEffect(() => {
+    let active = true;
+
+    apiRequest("/api/v1/auth/me")
+      .then((data) => {
+        if (active) setUser(data);
+      })
+      .catch(() => {
+        if (active) router.replace("/login");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
+  async function logout() {
+    try {
+      await apiRequest("/api/v1/auth/logout", {
+        method: "POST"
+      });
+      router.replace("/login");
+    } catch {
+      setError("Logout failed. Please try again.");
+    }
+  }
+
+  if (loading) {
+    return (
+      <main className="min-h-screen bg-[#080808] text-white flex items-center justify-center">
+        <p className="text-gray-400">Loading DLH VPN...</p>
+      </main>
+    );
+  }
+
+  if (!user) return null;
 
   return (
     <main className="min-h-screen bg-[#080808] text-white">
@@ -41,10 +96,18 @@ export default function Home() {
           </div>
         </div>
 
-        <button className="border border-white/20 rounded-full px-4 py-2 text-xs flex items-center gap-2">
-          <Crown size={14} />
-          PRO
-        </button>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-gray-400">
+            {user.plan.toUpperCase()}
+          </span>
+          <button
+            onClick={logout}
+            className="border border-white/20 rounded-full px-3 py-2 text-xs flex items-center gap-2"
+          >
+            <LogOut size={14} />
+            Logout
+          </button>
+        </div>
       </header>
 
       <div className="max-w-xl mx-auto px-5 py-10">
@@ -56,9 +119,15 @@ export default function Home() {
             Your privacy matters.
           </h2>
           <p className="text-gray-500 text-sm mt-3">
-            Manage your VPN service from one place.
+            Welcome, {user.full_name || user.email}
           </p>
         </div>
+
+        {error && (
+          <p className="text-red-400 text-sm text-center mb-4">
+            {error}
+          </p>
+        )}
 
         <section className="vpn-card p-7 text-center">
           <div className="w-24 h-24 mx-auto rounded-full border border-white/20 flex items-center justify-center">
