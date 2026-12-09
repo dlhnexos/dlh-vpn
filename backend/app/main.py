@@ -1,7 +1,10 @@
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from datetime import datetime, timezone
+
+from .database import Base, engine
+from . import models
+from .auth import router as auth_router
 
 app = FastAPI(
     title="DLH VPN API",
@@ -11,17 +14,23 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000"
-    ],
+    allow_origins=["http://localhost:3000"],
     allow_credentials=True,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Authorization"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 
+@app.on_event("startup")
+def startup():
+    Base.metadata.create_all(bind=engine)
+
+
+app.include_router(auth_router)
+
+
 @app.get("/")
-async def root():
+def root():
     return {
         "name": "DLH VPN",
         "version": "0.1.0",
@@ -30,19 +39,14 @@ async def root():
 
 
 @app.get("/api/v1/health")
-async def health():
-    return {
-        "status": "healthy",
-        "service": "DLH VPN API",
-        "timestamp": datetime.now(
-            timezone.utc
-        ).isoformat()
-    }
+def health():
+    return {"status": "healthy"}
 
 
 @app.get("/api/v1/servers")
-async def get_servers():
+def servers():
     return {
         "servers": [],
         "message": "No VPN servers registered"
     }
+
